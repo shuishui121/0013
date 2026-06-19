@@ -84,3 +84,102 @@ export function putMarker(m: Marker): Promise<void> {
 export function deleteMarker(id: string): Promise<void> {
   return run(MARKERS, "readwrite", (s) => s.delete(id)).then(() => undefined);
 }
+
+export function bulkUpdateTrackMeta(
+  patches: Array<{ id: string; patch: Partial<TrackMeta> }>,
+): Promise<void> {
+  return openDB().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const t = db.transaction(TRACKS, "readwrite");
+        const store = t.objectStore(TRACKS);
+        let pending = patches.length;
+        if (pending === 0) {
+          resolve();
+          return;
+        }
+        let hasError = false;
+        for (const { id, patch } of patches) {
+          const getReq = store.get(id);
+          getReq.onsuccess = () => {
+            const existing = getReq.result as TrackRecord | undefined;
+            if (!existing) {
+              pending--;
+              if (pending === 0 && !hasError) resolve();
+              return;
+            }
+            const putReq = store.put({ ...existing, ...patch } as TrackRecord);
+            putReq.onsuccess = () => {
+              pending--;
+              if (pending === 0 && !hasError) resolve();
+            };
+            putReq.onerror = () => {
+              hasError = true;
+              reject(putReq.error);
+            };
+          };
+          getReq.onerror = () => {
+            hasError = true;
+            reject(getReq.error);
+          };
+        }
+        t.onerror = () => reject(t.error);
+      }),
+  );
+}
+
+export function bulkPutTracks(tracks: TrackRecord[]): Promise<void> {
+  return openDB().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const t = db.transaction(TRACKS, "readwrite");
+        const store = t.objectStore(TRACKS);
+        let pending = tracks.length;
+        if (pending === 0) {
+          resolve();
+          return;
+        }
+        let hasError = false;
+        for (const track of tracks) {
+          const req = store.put(track);
+          req.onsuccess = () => {
+            pending--;
+            if (pending === 0 && !hasError) resolve();
+          };
+          req.onerror = () => {
+            hasError = true;
+            reject(req.error);
+          };
+        }
+        t.onerror = () => reject(t.error);
+      }),
+  );
+}
+
+export function bulkPutMarkers(markers: Marker[]): Promise<void> {
+  return openDB().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const t = db.transaction(MARKERS, "readwrite");
+        const store = t.objectStore(MARKERS);
+        let pending = markers.length;
+        if (pending === 0) {
+          resolve();
+          return;
+        }
+        let hasError = false;
+        for (const marker of markers) {
+          const req = store.put(marker);
+          req.onsuccess = () => {
+            pending--;
+            if (pending === 0 && !hasError) resolve();
+          };
+          req.onerror = () => {
+            hasError = true;
+            reject(req.error);
+          };
+        }
+        t.onerror = () => reject(t.error);
+      }),
+  );
+}

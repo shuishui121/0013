@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { usePlayer } from "@/audio/store";
 import { engine } from "@/audio/AudioEngine";
 import { resamplePeaksForPitch } from "@/audio/peaks";
@@ -12,9 +12,17 @@ export default function Waveform() {
   const abStart = usePlayer((s) => s.abStart);
   const abEnd = usePlayer((s) => s.abEnd);
   const abEnabled = usePlayer((s) => s.abEnabled);
+  const currentTrackId = usePlayer((s) => s.currentTrackId);
+  const tracks = usePlayer((s) => s.tracks);
 
-  const ref = useRef({ peaks, pitch, duration, markers, abStart, abEnd, abEnabled });
-  ref.current = { peaks, pitch, duration, markers, abStart, abEnd, abEnabled };
+  const mergePoints = useMemo(() => {
+    if (!currentTrackId) return undefined;
+    const t = tracks.find((x) => x.id === currentTrackId);
+    return t?.mergePoints;
+  }, [currentTrackId, tracks]);
+
+  const ref = useRef({ peaks, pitch, duration, markers, abStart, abEnd, abEnabled, mergePoints });
+  ref.current = { peaks, pitch, duration, markers, abStart, abEnd, abEnabled, mergePoints };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -94,6 +102,34 @@ export default function Waveform() {
           ctx.beginPath();
           ctx.arc(x, 6, 3, 0, Math.PI * 2);
           ctx.fill();
+        });
+      }
+
+      if (st.duration && st.mergePoints && st.mergePoints.length) {
+        st.mergePoints.forEach((mp) => {
+          const x = (mp / st.duration) * w;
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "rgba(99,200,180,0.85)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(Math.round(x) + 0.5, 4);
+          ctx.lineTo(Math.round(x) + 0.5, h - 4);
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = "#63c8b4";
+          const cx = Math.round(x);
+          const cy = 8;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 4);
+          ctx.lineTo(cx + 4, cy);
+          ctx.lineTo(cx, cy + 4);
+          ctx.lineTo(cx - 4, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "rgba(30,60,55,0.9)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
         });
       }
 

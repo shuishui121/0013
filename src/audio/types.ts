@@ -20,6 +20,25 @@ export interface TrackMeta {
   abEnd: number;
   abEnabled: boolean;
   createdAt: number;
+  mergePoints?: number[];
+  sourceTrackIds?: string[];
+}
+
+export type RenameMode = "prefix" | "suffix" | "replace";
+
+export interface BatchResultItem {
+  id: string;
+  name: string;
+  success: boolean;
+  error?: string;
+}
+
+export interface BatchResult {
+  total: number;
+  succeeded: number;
+  failed: number;
+  items: BatchResultItem[];
+  operation: string;
 }
 
 export interface TrackRecord extends TrackMeta {
