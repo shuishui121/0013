@@ -1,9 +1,10 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Music, Pencil, Trash2, Upload } from "lucide-react";
 import { usePlayer } from "@/audio/store";
 import { engine } from "@/audio/AudioEngine";
 import type { TrackRecord } from "@/audio/types";
 import { cn, formatTime, uid } from "@/lib/utils";
+import PromptModal from "./PromptModal";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -22,6 +23,10 @@ export default function Playlist() {
   const selectTrack = usePlayer((s) => s.selectTrack);
   const removeTrack = usePlayer((s) => s.removeTrack);
   const renameTrack = usePlayer((s) => s.renameTrack);
+
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameId, setRenameId] = useState<string>("");
+  const [renameValue, setRenameValue] = useState("");
 
   const onUpload = async (files: FileList | null) => {
     if (!files) return;
@@ -58,9 +63,15 @@ export default function Playlist() {
     if (inputRef.current) inputRef.current.value = "";
   };
 
-  const onRename = async (id: string, oldName: string) => {
-    const name = window.prompt("为曲目命名", oldName);
-    if (name && name.trim()) await renameTrack(id, name.trim());
+  const openRename = (id: string, name: string) => {
+    setRenameId(id);
+    setRenameValue(name);
+    setRenameOpen(true);
+  };
+
+  const confirmRename = async (name: string) => {
+    await renameTrack(renameId, name);
+    setRenameOpen(false);
   };
 
   return (
@@ -116,7 +127,7 @@ export default function Playlist() {
                 className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100"
                 onClick={(e) => e.stopPropagation()}
               >
-                <button onClick={() => onRename(t.id, t.name)} className="btn-gold h-7 w-7" aria-label="重命名">
+                <button onClick={() => openRename(t.id, t.name)} className="btn-gold h-7 w-7" aria-label="重命名">
                   <Pencil size={12} />
                 </button>
                 <button onClick={() => removeTrack(t.id)} className="btn-gold h-7 w-7" aria-label="删除">
@@ -128,6 +139,17 @@ export default function Playlist() {
         })}
       </div>
       {loading && <div className="font-song text-xs text-gold-dark">解码中…</div>}
+
+      <PromptModal
+        open={renameOpen}
+        title="为曲目命名"
+        defaultValue={renameValue}
+        placeholder="请输入曲目名称"
+        confirmText="保存"
+        cancelText="取消"
+        onConfirm={confirmRename}
+        onCancel={() => setRenameOpen(false)}
+      />
     </div>
   );
 }
